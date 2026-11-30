@@ -2,7 +2,6 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Totalforsvaret.DataAccess;
 using Totalforsvaret.Models;
-using Totalforsvaret.Areas.Offentlig.Models;
 using Totalforsvaret.Services;
 namespace Totalforsvaret.Controllers;
 

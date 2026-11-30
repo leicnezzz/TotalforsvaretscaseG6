@@ -1,5 +1,4 @@
 using System.ComponentModel.DataAnnotations;
-using Totalforsvaret.Models;
 
 namespace Totalforsvaret.Models.resourcemodels;
 

@@ -91,4 +91,4 @@ dotnet test Totalforsvaret.Tests/Totalforsvaret.Tests.csproj
 
 ## Verifisering
 
-Begge containere og innlogging er verifisert i en Windows- og Ryder versjon.
+Begge containere og innlogging er verifisert i en Windows- og Rider versjon.

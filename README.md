@@ -16,6 +16,20 @@ Paratus bruker ASP.NET Core MVC. Kontrollerne håndterer forespørsler, Razor-vi
 
 ASP.NET Core Identity håndterer kontoer og innlogging. Rollepolicyer skiller private og offentlige aktører, og serveren sjekker eierskap ved handlinger på egne ressurser. POST-skjema beskyttes med antiforgery-token. EF Core og parameterisert SQL håndterer databaseverdier, og Razor og kartets tekstfelter viser brukerinnhold som tekst.
 
+### Mappestruktur
+
+Løsningen følger MVC-mønsteret: Models beskriver data, Views viser grensesnittet, og Controllers tar imot forespørsler og kobler de to sammen. ViewModels brukes for å sende data tilpasset visningen til viewene.
+
+- `Areas/Offentlig` og `Areas/Privat`: Egne Controllers, Models og Views for offentlige og private aktører. `Offentlig` har også egne ViewModels.
+- `Areas/Shared`: Delen som begge aktørtypene bruker. Her ligger blant annet `AccountController` for innlogging og registrering, `HomeController` for forsiden, de felles modellene (for eksempel `Bruker`, `Crisis` og `Resource`), den felles layouten `_Layout.cshtml` og en ViewComponent (`IncidentAlertViewComponent`).
+- `DataAccess`: Kode som snakker med databasen. `AppDbContext` kobler Entity Framework Core og Identity til MariaDB, og repository-klassene (for eksempel `CrisisRepository` og `ResourceRepository`) leser og lagrer data.
+- `Migrations`: Databaseendringer fra Entity Framework Core som bygger opp og endrer tabellene steg for steg.
+- `Services`: Forretningslogikk i egne tjenesteklasser, for eksempel `ResourceAssignmentService`, `ResourceMatchingService` og `InboxService`.
+- `wwwroot`: Statiske filer: CSS, JavaScript, bilder og bibliotekene Bootstrap, jQuery og Leaflet (kartet).
+- `Totalforsvaret.AppHost`: Aspire-prosjektet som starter applikasjonen sammen med databasen.
+- `Totalforsvaret.ServiceDefaults`: Felles oppsett for Aspire.
+- `Totalforsvaret.Tests`: Automatiserte tester for controllere, modeller og innlogging.
+
 ## Oppstart med Docker og Aspire
 
 Installer .NET 10 SDK, Docker Desktop og Visual Studio eller Rider med støtte for .NET 10 og Aspire.

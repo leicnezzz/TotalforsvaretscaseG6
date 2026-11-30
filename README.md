@@ -67,6 +67,10 @@ En samlet gjennomkjøring i nettleseren med begge rollene, fra registrering til 
 - Entity Framework Core for databasetilgang
 - Leaflet.js for interaktiv kartfunksjonalitet
 - .Net Aspire styrer flyten mellom applikasjonens tjenester i utvikling og kjøremiljø
+- MariaDB 11.4 som database
+- ASP.NET Core Identity for kontoer, innlogging og roller
+- Bootstrap i grensesnittet
+- Docker for containere til webappen og databasen
 
 ## **Bruk av KI** ##
 Vi brukte KI som støtte i planleggingen for å forstå kravene og hvordan vi kunne oppfylle dem. Under utviklingen brukte vi KI til å få forslag til hvordan vi kunne skrive og strukturere deler av koden, forstå feilmeldinger og feilsøke problemer. Vi brukte også KI til å feilsøke HTTPS-oppsettet i Docker og til å formulere oppstartsveiledningen i README. Gruppen vurderte forslagene og hadde ansvar for arbeidet som ble levert.

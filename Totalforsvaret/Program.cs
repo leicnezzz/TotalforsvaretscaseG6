@@ -1,18 +1,26 @@
-using Microsoft.AspNetCore.Authentication.Cookies;
 using Totalforsvaret.Services;
 using Microsoft.EntityFrameworkCore;
 using Totalforsvaret.Models;
 using Totalforsvaret.DataAccess;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Razor;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.AddServiceDefaults();
 
-// identity framework ting
 builder.Services.AddControllersWithViews(options =>
 {
     options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute());
+
+});
+
+builder.Services.Configure<RazorViewEngineOptions>(options =>
+{
+    options.ViewLocationFormats.Insert(
+        0, "/Areas/Shared/Views/{1}/{0}.cshtml");
+    options.ViewLocationFormats.Insert(
+        1, "/Areas/Shared/Views/Shared/{0}.cshtml");
 });
 
 builder.Services.AddIdentityCore<Bruker>(options =>
@@ -31,7 +39,7 @@ builder.Services.AddIdentityCore<Bruker>(options =>
 })
     .AddEntityFrameworkStores<AppDbContext>()
     .AddSignInManager()
-    .AddClaimsPrincipalFactory<BrukerClaimsFactory>();
+    .AddClaimsPrincipalFactory<ApplicationUserClaimsFactory>();
 
 builder.Services
     .AddAuthentication(IdentityConstants.ApplicationScheme)
@@ -77,8 +85,20 @@ builder.Services.AddAuthorization(options =>
               .RequireClaim("Brukertype", "Offentlig"));
 });
 
-builder.Services.AddScoped<Totalforsvaret.Handlers.ResourceHandler>();
+builder.Services.AddScoped<IResourceAssignmentRepository, ResourceAssignmentRepository>();
+builder.Services.AddScoped<IChecklistRepository, ChecklistRepository>();
+builder.Services.AddScoped<IPublicOverviewRepository, PublicOverviewRepository>();
+builder.Services.AddScoped<IAccountDeletionRepository, AccountDeletionRepository>();
+builder.Services.AddScoped<IResourceRepository, ResourceRepository>();
+builder.Services.AddScoped<IProfilePhotoRepository, ProfilePhotoRepository>();
+builder.Services.AddScoped<ICrisisMapAnnotationRepository, CrisisMapAnnotationRepository>();
+builder.Services.AddScoped<INeedRepository, NeedRepository>();
+builder.Services.AddScoped<ICrisisRepository, CrisisRepository>();
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+
+builder.Services.AddScoped<IInboxService, InboxService>();
+builder.Services.AddSingleton<ResourceMatchingService>();
+builder.Services.AddScoped<ResourceAssignmentService>();
 
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseMySql(connectionString, new MariaDbServerVersion(new Version(11, 4, 0))));
@@ -89,12 +109,14 @@ if (app.Environment.IsDevelopment())
 {
     await using var scope = app.Services.CreateAsyncScope();
 
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    await db.Database.MigrateAsync();
+
     await TestUserSeeder.SeedAsync(scope.ServiceProvider);
 }
 
 app.MapDefaultEndpoints();
 
-// Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Home/Error");
@@ -116,6 +138,14 @@ app.MapControllerRoute(
     pattern: "Home/Skjema",
     defaults: new { area = "Privat", controller = "Resource", action = "Skjema" });
 
+app.MapGet("/OffentligAktor/Behov", () => Results.LocalRedirect("~/Behov"));
+
+app.MapControllerRoute(
+    name: "behov",
+    pattern: "Behov",
+    defaults: new { area = "Offentlig", controller = "Need", action = "Create" });
+
+
 app.MapControllerRoute(
     name: "legacy-need",
     pattern: "Need/{action=Create}/{id?}",
@@ -130,6 +160,13 @@ app.MapControllerRoute(
         name: "default",
         pattern: "{controller=Home}/{action=Index}/{id?}")
     .WithStaticAssets();
+
+
+app.MapControllerRoute(
+    name: "offentlig-match",
+    pattern: "OffentligAktor/match",
+    defaults: new { controller = "OffentligAktor", action = "Index", match = true });
+
 
 
 app.Run();

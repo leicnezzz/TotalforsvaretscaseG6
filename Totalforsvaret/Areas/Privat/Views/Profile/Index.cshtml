@@ -2,7 +2,6 @@
 
 @{
     ViewData["Title"] = "Min profil";
-    ViewData["PrivateSection"] = "Min profil";
     Layout = null;
 }
 
@@ -28,10 +27,6 @@
 
 </head>
 <body class="profile-page">
-@{
-    ViewData["PrivateSection"] = "Brukeroversikt";
-}
-
 <partial name="/Areas/Privat/Views/Shared/_PrivateNavigation.cshtml" />
 
     <main class="profile-main">
@@ -157,9 +152,7 @@
                asp-controller="Home"
                asp-action="Privacy">Personvern</a>
             <span aria-hidden="true">·</span>
-            <a href="#accessibility">Tilgjengelighet</a>
-            <span aria-hidden="true">·</span>
-            <a href="#contact">Kontakt</a>
+            <a asp-area="" asp-controller="Home" asp-action="Contact">Kontakt</a>
         </nav>
     </footer>
 </body>

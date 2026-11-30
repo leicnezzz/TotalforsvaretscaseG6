@@ -3,29 +3,36 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
-using Microsoft.EntityFrameworkCore;
 using Totalforsvaret.Areas.Privat.Models;
 using Totalforsvaret.DataAccess;
-using Totalforsvaret.Handlers;
 using Totalforsvaret.Models;
 using Totalforsvaret.Models.resourcemodels;
 
 namespace Totalforsvaret.Areas.Privat.Controllers;
 
+/// <summary>
+/// Handles resource registration and owner-managed changes.
+/// </summary>
 [Area("Privat")]
-[Authorize(Policy = "KunPrivat")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public class ResourceController(
-    AppDbContext db,
-    ResourceHandler resourceHandler,
-    UserManager<Bruker> users) : Controller
-{
+public class ResourceController : Controller {
+    private readonly IResourceRepository _resources;
+    private readonly UserManager<Bruker> _users;
+
+    public ResourceController(IResourceRepository resources, UserManager<Bruker> users)
+    {
+        _resources = resources;
+        _users = users;
+    }
+
+    [Authorize(Policy = "KunPrivat")]
     [HttpGet]
-    public IActionResult Skjema()
+    [ActionName("Skjema")]
+    public IActionResult Registration()
     {
         var model = new FormDataModel
         {
-            Categories = resourceHandler.GetCategories()
+            Categories = _resources.GetCategories()
                 .Select(category => new SelectListItem(
                     category.Name,
                     category.CategoryId.ToString(
@@ -36,41 +43,51 @@ public class ResourceController(
         return View(model);
     }
 
+    [Authorize(Policy = "KunPrivat")]
     [HttpGet]
-    public async Task<IActionResult> Oversikt()
+    [ActionName("Oversikt")]
+    public async Task<IActionResult> Overview()
     {
-        var bruker = await users.GetUserAsync(User);
+        var user = await _users.GetUserAsync(User);
 
-        if (bruker is null)
+        if (user is null)
             return Challenge();
 
-        var resources = await db.Resources
-            .AsNoTracking()
-            .Include(resource => resource.Category)
-            .Include(resource => resource.Vehicle)
-            .Include(resource => resource.Equipment)
-            .Where(resource => resource.BrukerId == bruker.Id)
-            .OrderByDescending(resource => resource.ResourceId)
-            .ToListAsync();
+        var ownedResources = await _resources.ListOwnedAsync(user.Id);
 
-        return View(resources);
+        return View(ownedResources);
     }
 
-    [HttpPost]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create(
+    [Authorize(Policy = "KunPrivat")]
+    [HttpPost, ValidateAntiForgeryToken]
+    public Task<IActionResult> Create(
         [FromBody] ResourceInput input)
+    {
+        return CreateResource(input);
+    }
+
+    /// <summary>
+    /// Registers a resource for the signed-in public actor and records the supplied contact
+    /// details.
+    /// </summary>
+    [Authorize(Policy = "KunOffentlig")]
+    [HttpPost, ValidateAntiForgeryToken]
+    public Task<IActionResult> CreateForPublicActor([FromBody] PublicResourceInput input)
+    {
+        return CreateResource(input, input);
+    }
+
+    private async Task<IActionResult> CreateResource(ResourceInput input, PublicResourceInput? contact = null)
     {
         if (!ModelState.IsValid)
             return ValidationProblem(ModelState);
 
-        var bruker = await users.GetUserAsync(User);
+        var user = await _users.GetUserAsync(User);
 
-        if (bruker is null)
+        if (user is null)
             return Challenge();
 
-        var categoryExists = await db.Categories
-            .AnyAsync(category => category.CategoryId == input.CategoryId);
+        var categoryExists = await _resources.CategoryExistsAsync(input.CategoryId);
 
         if (!categoryExists)
             return BadRequest(new { message = "Kategorien finnes ikke." });
@@ -78,19 +95,27 @@ public class ResourceController(
         var resource = new Resource
         {
             Object = input.Object.Trim(),
-            BrukerId = bruker.Id
+            BrukerId = user.Id
         };
 
         ApplyInput(resource, input);
+        if (contact is not null)
+        {
+            resource.Navn = $"{contact.ContactFirstName.Trim()} {contact.ContactLastName.Trim()}";
+            resource.Kontaktpunkt = $"{resource.Kontaktpunkt} · {contact.ContactEmail.Trim()}";
+        }
 
-        db.Resources.Add(resource);
-        await db.SaveChangesAsync();
+
+        await _resources.AddAsync(resource);
 
         return Ok(new { resourceId = resource.ResourceId });
     }
 
-    [HttpPost]
-    [ValidateAntiForgeryToken]
+    /// <summary>
+    /// Updates an owned resource while preserving its original category.
+    /// </summary>
+    [Authorize]
+    [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Update(
         int id,
         [FromBody] ResourceInput input)
@@ -98,23 +123,15 @@ public class ResourceController(
         if (!ModelState.IsValid)
             return ValidationProblem(ModelState);
 
-        var bruker = await users.GetUserAsync(User);
+        var user = await _users.GetUserAsync(User);
 
-        if (bruker is null)
+        if (user is null)
             return Challenge();
-		// Søker både ressurs-ID og bruker-ID.
-		// Gjør at brukeren bare redigere sine egne ressurser.
-		var resource = await db.Resources
-            .Include(resource => resource.Vehicle)
-            .Include(resource => resource.Equipment)
-            .SingleOrDefaultAsync(resource =>
-                resource.ResourceId == id &&
-                resource.BrukerId == bruker.Id);
+		var resource = await _resources.FindOwnedAsync(id, user.Id, includeDetails: true);
 
         if (resource is null)
             return NotFound();
 
-        // Redigering beholder ressursens opprinnelige kategori.
         if (resource.CategoryId != input.CategoryId)
         {
             return BadRequest(new
@@ -123,31 +140,39 @@ public class ResourceController(
             });
         }
 
+        var email = user is Totalforsvaret.Areas.Offentlig.Models.PublicActor
+            ? resource.Kontaktpunkt.Split(" · ", 2).ElementAtOrDefault(1)
+            : null;
         ApplyInput(resource, input);
-        await db.SaveChangesAsync();
+        if (!string.IsNullOrEmpty(email))
+            resource.Kontaktpunkt = $"{resource.Kontaktpunkt} · {email}";
+
+        await _resources.SaveChangesAsync();
 
         return Ok(new { resourceId = resource.ResourceId });
     }
 
-    [HttpPost]
-    [ValidateAntiForgeryToken]
+    /// <summary>
+    /// Deletes an owned resource if it has no assignment history.
+    /// </summary>
+    [Authorize]
+    [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Delete(int id)
     {
-        var bruker = await users.GetUserAsync(User);
+        var user = await _users.GetUserAsync(User);
 
-        if (bruker is null)
+        if (user is null)
             return Challenge();
 
-        var resource = await db.Resources
-            .SingleOrDefaultAsync(resource =>
-                resource.ResourceId == id &&
-                resource.BrukerId == bruker.Id);
+        var resource = await _resources.FindOwnedAsync(id, user.Id);
 
         if (resource is null)
             return NotFound();
 
-        db.Resources.Remove(resource);
-        await db.SaveChangesAsync();
+        if (!await _resources.TryDeleteAsync(resource))
+        {
+            return Conflict(new { message = "Ressursen har vært brukt i en tildeling og kan ikke slettes." });
+        }
 
         return Ok(new { resourceId = id });
     }
@@ -161,7 +186,7 @@ public class ResourceController(
         resource.Available = input.Available!.Value;
         resource.Kontaktpunkt = input.Kontaktpunkt.Trim();
         resource.TilgjengeligFra = input.TilgjengeligFra;
-        resource.Address = input.Address.Trim();
+        resource.Address = input.Address?.Trim() ?? "";
         resource.Latitude = input.Latitude!.Value;
         resource.Longitude = input.Longitude!.Value;
         resource.Condition = input.Condition.Trim();

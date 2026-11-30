@@ -53,8 +53,13 @@
             });
     } // henter adresseforslag, og returnerer liste med forslag: label, latitude og longitude.
 
-    function attach(container, onChange = () => {}) {
-        const address = container.querySelector('[name="Address"]');
+    function validCoordinates(latitude, longitude) {
+        return Number.isFinite(latitude) && Math.abs(latitude) <= 90 &&
+            Number.isFinite(longitude) && Math.abs(longitude) <= 180;
+    }
+
+    function attach(container, onChange = () => {}, { allowMapSelection = false, lookupMapAddress = false, markerColor = '#2e6840' } = {}) {
+        const address = container.querySelector('[data-address-input], [name="Address"]');
         const latitude = container.querySelector('[name="Latitude"]');
         const longitude = container.querySelector('[name="Longitude"]');
         const results = container.querySelector('[data-address-results]');
@@ -64,52 +69,115 @@
         let request;
         let map;
         let marker;
+        let selectedAddress = address.value;
+        let pointLookup;
+
+        function hasCoordinates() {
+            return Boolean(latitude.value && longitude.value &&
+                validCoordinates(Number(latitude.value.replace(',', '.')), Number(longitude.value.replace(',', '.'))));
+        }
 
         function valid() {
-            return Boolean(address.value.trim() && latitude.value && longitude.value &&
-                Number.isFinite(Number(latitude.value)) && Math.abs(Number(latitude.value)) <= 90 &&
-                Number.isFinite(Number(longitude.value)) && Math.abs(Number(longitude.value)) <= 180);
-        } // Sjekker om adressefelt og koordinater er gyldige. 
+            return (allowMapSelection || Boolean(address.value.trim())) && hasCoordinates();
+        }
 
-        function refresh() {
-            if (!mapElement.getClientRects().length) return;
+        function selectMapPoint(point, label = '') {
+            if (!point || !validCoordinates(point.lat, point.lng)) return;
+            latitude.value = point.lat.toFixed(6);
+            longitude.value = point.lng.toFixed(6);
+            selectedAddress = label;
+            address.value = allowMapSelection ? '' : label;
+            address.setCustomValidity('');
+            reset(false);
+            status.textContent = label || 'Plassering valgt på kartet.';
+            onChange(label);
+        }
+
+        function refresh(recenter = true) {
+            if (!mapElement?.getClientRects().length) return;
             if (!window.L) {
                 status.textContent = 'Kartet kunne ikke lastes. Adresseforslag kan fortsatt brukes.';
                 return;
             }
             if (!map) {
-                map = L.map(mapElement, { scrollWheelZoom: false }).setView([58.1467, 7.9956], 12);
+                map = L.map(mapElement).setView([58.1467, 7.9956], 12);
                 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
                     maxZoom: 19, attribution: '&copy; OpenStreetMap contributors'
                 }).addTo(map);
+                if (lookupMapAddress) {
+                    map.on('click', ({ latlng }) => lookupAddress(latlng.wrap()));
+                } else if (allowMapSelection) {
+                    map.on('click', ({ latlng }) => selectMapPoint(latlng.wrap()));
+                }
             }
             map.invalidateSize();
-            if (valid()) {
-                const point = [Number(latitude.value), Number(longitude.value)];
+            if (hasCoordinates()) {
+                const point = [Number(latitude.value.replace(',', '.')), Number(longitude.value.replace(',', '.'))];
                 const moved = !marker || !marker.getLatLng().equals(point);
                 if (!marker) marker = L.circleMarker(point, {
-                    radius: 8, color: '#fff', weight: 2, fillColor: '#2e6840', fillOpacity: 1
+                    radius: 8, color: '#fff', weight: 2, fillColor: markerColor, fillOpacity: 1
                 }).addTo(map);
                 else marker.setLatLng(point);
                 const label = document.createElement('span');
-                label.textContent = address.value;
+                label.textContent = (allowMapSelection ? selectedAddress : address.value) || 'Valgt plassering';
                 marker.bindPopup(label);
-                if (moved) map.setView(point, 16);
+                if (moved && recenter) map.setView(point, 16);
             } else if (marker) {
                 marker.remove();
                 marker = null;
             }
         } // Oppdaterer kartet med valgt adresse og koordinater.
 
-        function reset() {
+        function reset(recenter = true) {
             clearTimeout(timer);
             request?.abort();
             request = null;
+            pointLookup = null;
             results.replaceChildren();
             results.hidden = true;
             address.setAttribute('aria-expanded', 'false');
             status.textContent = '';
-            refresh();
+            refresh(recenter);
+        }
+
+        async function lookupAddress(point) {
+            const fallback = allowMapSelection ? '' : `Kartpunkt: ${point.lat.toFixed(6)}, ${point.lng.toFixed(6)}`;
+            selectMapPoint(point, fallback);
+            const current = new AbortController();
+            request = current;
+            pointLookup = current;
+            const timeout = setTimeout(() => current.abort(), 7000);
+            status.textContent = 'Finner nærmeste adresse …';
+            try {
+                const url = new URL('https://api.kartverket.no/adresser/v1/punktsok');
+                url.search = new URLSearchParams({
+                    lat: point.lat, lon: point.lng, radius: 150, treffPerSide: 1
+                });
+                const response = await fetch(url, { signal: current.signal });
+                if (!response.ok) throw new Error('Adresseoppslag feilet');
+                const result = (await response.json()).adresser?.[0];
+                if (request !== current) return;
+                if (!result?.adressetekst) {
+                    status.textContent = 'Ingen adresse i nærheten. Kartpunktet er valgt.';
+                    return;
+                }
+
+                latitude.value = point.lat.toFixed(6);
+                longitude.value = point.lng.toFixed(6);
+                address.value = [result.adressetekst, [result.postnummer, result.poststed]
+                    .filter(Boolean).join(' ')].filter(Boolean).join(', ');
+                selectedAddress = address.value;
+                address.setCustomValidity('');
+                status.textContent = 'Nærmeste adresse: ' + address.value;
+                refresh(false);
+                onChange(selectedAddress);
+            } catch {
+                if (request === current) status.textContent = 'Adresseoppslaget er utilgjengelig. Kartpunktet er valgt.';
+            } finally {
+                clearTimeout(timeout);
+                if (request === current) request = null;
+                if (pointLookup === current) pointLookup = null;
+            }
         }
 
         async function search() {
@@ -125,8 +193,7 @@
                 results.replaceChildren();
                 const seen = new Set();
                 for (const match of addresses) {
-                    if (!Number.isFinite(match.latitude) || !Number.isFinite(match.longitude) ||
-                        Math.abs(match.latitude) > 90 || Math.abs(match.longitude) > 180 || seen.has(match.label)) continue;
+                    if (!validCoordinates(match.latitude, match.longitude) || seen.has(match.label)) continue;
                     seen.add(match.label);
                     const item = document.createElement('li');
                     const button = document.createElement('button');
@@ -134,12 +201,13 @@
                     button.textContent = match.label;
                     button.addEventListener('click', () => {
                         address.value = match.label;
+                        selectedAddress = match.label;
                         latitude.value = match.latitude.toFixed(6);
                         longitude.value = match.longitude.toFixed(6);
                         reset();
                         status.textContent = `Valgt adresse: ${match.label}`;
                         address.setCustomValidity('');
-                        onChange();
+                        onChange(match.label);
                         refresh();
                         address.focus({ preventScroll: true });
                     });
@@ -161,13 +229,17 @@
 
         address.addEventListener('input', () => {
             reset();
-            latitude.value = '';
-            longitude.value = '';
-            address.setCustomValidity('Velg en adresse fra forslagene.');
-            refresh();
+            const clearPoint = !allowMapSelection || address.name === 'Address';
+            if (clearPoint && address.value.trim()) {
+                latitude.value = '';
+                longitude.value = '';
+                selectedAddress = '';
+                address.setCustomValidity('Velg en adresse fra forslagene.');
+                refresh();
+            }
             status.textContent = address.value.trim().length < 3 ? 'Skriv minst tre tegn.' : 'Henter adresseforslag …';
             if (address.value.trim().length >= 3) timer = setTimeout(search, 600);
-            onChange();
+            if (clearPoint) onChange();
         });
         address.addEventListener('keydown', event => {
             if (event.key === 'Enter') {
@@ -191,7 +263,7 @@
                 buttons[(index + (event.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length].focus();
             }
         });
-        return { valid, refresh, reset };
+        return { valid, refresh, reset, lookupAddress, pending: () => Boolean(pointLookup) };
     }
 
     window.ParatusResourceAddress = { attach };

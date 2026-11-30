@@ -1,5 +1,4 @@
-# **Oppgave 2** #
-**Gruppenummer og studentnavn:**
+# **Gruppenummer og studentnavn:**
 Gruppe 6
 
 Emma Moland Leiknes - emmaml@uia.no,
@@ -11,45 +10,119 @@ Marcia Kristine Olsen - marciako@uia.no,
 
 Kurskode og navn: IS-202-1 26H Programmeringsprosjekt
 
-Dato: 05.11.2026
+## Systemarkitektur
 
-## **Systemarkitektur, oppstart og testing** ##
-Paratus er en ASP.NET Core MVC-applikasjon. Applikasjonen er delt inn i Controllere som håndterer forespørsler, Razor-visninger som viser grensesnittet, og Entity Framework Core til å lagre data i MariaDB. ASP.NET Core Identity håndterer alt av konto og innlogging. Det er brukertypen som styrer tilgangen til applikasjonen, så private aktører kan administrere egne ressurser, og offentlige aktører har skjemaet for kriser og behov. Systemet bruker Leaflet som kartfunksjon.
+Paratus bruker ASP.NET Core MVC. Kontrollerne håndterer forespørsler, Razor-visningene viser skjema og oversikter, og tjenestene håndterer blant annet ressursmatching og tildeling. Repository-laget i `DataAccess` bruker EF Core til å lese og lagre data i MariaDB. Leaflet viser kartet, og Bootstrap brukes i grensesnittet.
 
-## **Kjøring av systemet** ##
+ASP.NET Core Identity håndterer kontoer og innlogging. Rollepolicyer skiller private og offentlige aktører, og serveren sjekker eierskap ved handlinger på egne ressurser. POST-skjema beskyttes med antiforgery-token. EF Core og parameterisert SQL håndterer databaseverdier, og Razor og kartets tekstfelter viser brukerinnhold som tekst.
 
-1. Hent prosjektet fra `main`: Hvis dette er første gang du åpner prosjektet, kloner du repoet og åpner `Totalforsvaret.slnx` fra rotmappen. Hvis du allerede har klonet repoet, åpner du prosjektet i Visual Studio, velger grenen `main` og velger **Git → Pull** for å hente den siste versjonen fra GitHub.
-2. Klargjør Docker, HTTPS-sertifikat og User Secrets: Installer .NET 10 SDK og start Docker Desktop med Linux-containere. Vent til Docker kjører. Bruk et lokalt HTTPS-utviklingssertifikat på `~/.aspnet/https/totalforsvaret.pfx`. Dette utviklingssertifikatet tillater webappen å ta imot HTTPS-trafikk lokalt. Angi `Parameters:mariadb-password` og `Parameters:https-password` i User Secrets for `Totalforsvaret.AppHost`. For mer informasjon, se på [oppstartsveiledningen](Oppstart.md).
-3. Start prosjektet i Visual Studio eller Rider: I Visual Studio velger du `Totalforsvaret.AppHost` som oppstartsprosjekt og `https` som oppstartsprofil. I Rider åpner du `Totalforsvaret.slnx` og velger `Totalforsvaret.AppHost: https` i nedtrekksmenyen øverst. Trykk på den grønne startknappen. Aspire starter da webappen og MariaDB 11.4 i hver sin Docker-container. Så lenge det navngitte Docker-volumet beholdes, bevares dataene selv om databasecontaineren gjenskapes.
-4. Kjør migrasjonene ved førstegangsoppsett: Etter at MariaDB-containeren har startet, setter du `ConnectionStrings__DefaultConnection` i terminalen slik at den peker til den lokale MariaDB-instansen. Kjør deretter kommandoen fra rotmappen i repoet. Migrasjonene oppretter eller oppdaterer tabellene som appen trenger.
+### Mappestruktur
 
-   ```powershell
-   dotnet ef database update --project Totalforsvaret --startup-project Totalforsvaret
-   ```
+Løsningen følger MVC-mønsteret: Models beskriver data, Views viser grensesnittet, og Controllers tar imot forespørsler og kobler de to sammen. ViewModels brukes for å sende data tilpasset visningen til viewene.
 
-5. Åpne webappen: Når databasen er klar, finner du `totalforsvaret` i Aspire-dashboardet og klikker på HTTPS-lenken for å åpne webappen.
+- `Areas/Offentlig` og `Areas/Privat`: Egne Controllers, Models og Views for offentlige og private aktører. `Offentlig` har også egne ViewModels.
+- `Areas/Shared`: Delen som begge aktørtypene bruker. Her ligger blant annet `AccountController` for innlogging og registrering, `HomeController` for forsiden, de felles modellene (for eksempel `Bruker`, `Crisis` og `Resource`), den felles layouten `_Layout.cshtml` og en ViewComponent (`IncidentAlertViewComponent`).
+- `DataAccess`: Kode som snakker med databasen. `AppDbContext` kobler Entity Framework Core og Identity til MariaDB, og repository-klassene (for eksempel `CrisisRepository` og `ResourceRepository`) leser og lagrer data.
+- `Migrations`: Databaseendringer fra Entity Framework Core som bygger opp og endrer tabellene steg for steg.
+- `Services`: Forretningslogikk i egne tjenesteklasser, for eksempel `ResourceAssignmentService`, `ResourceMatchingService` og `InboxService`.
+- `wwwroot`: Statiske filer: CSS, JavaScript, bilder og bibliotekene Bootstrap, jQuery og Leaflet (kartet).
+- `Totalforsvaret.AppHost`: Aspire-prosjektet som starter applikasjonen sammen med databasen.
+- `Totalforsvaret.ServiceDefaults`: Felles oppsett for Aspire.
+- `Totalforsvaret.Tests`: Automatiserte tester for controllere, modeller og innlogging.
 
-## **Bruk av applikasjonen** ##
-Som privat aktør kan du opprette en konto og logge inn. Gå til ressursskjemaet for å registrere en ressurs. Fyll inn opplysningene, velg et punkt på kartet og lagre. I ressursoversikten kan du finne, endre eller slette egne ressurser.
+## Oppstart med Docker og Aspire
 
-Offentlige aktører har egne skjemaer og oversikter for kriser og behov.
+Installer .NET 10 SDK, Docker Desktop og Visual Studio eller Rider med støtte for .NET 10 og Aspire.
 
-## **Gjennomførte tester** ##
-Gruppen valgte å teste validering av navn, kartplassering og tilgjengelighet. Testene bekrefter at registreringer uten navn og plassering blir avvist, og at "Nei" godtas som et gyldig valg for tilgjengelighet. En ressurs kan dermed registreres selv om den ikke er tilgjengelig, noe som gir grunnlag for videre arbeid med spesifikke tilgjengelighetstider.
+1. Klon repoet og åpne `Totalforsvaret.slnx`.
+2. Start Docker Desktop med Linux-containere.
+3. Gjennomfør HTTPS-engangsoppsettet i [Oppstart.md](Oppstart.md).
+4. Start `Totalforsvaret.AppHost` med profilen `https`. I Rider brukes en Aspire Host-kjørekonfigurasjon.
+5. Vent til MariaDB og webappen har startet. Åpne HTTPS-lenken for `totalforsvaret` i Aspire-dashboardet.
 
-- **Enhetstesting.** Vi kjørte `dotnet test Totalforsvaret.slnx`. 51 tester bestod, og 0 feilet. Disse testene dekker blant annet registrering, innlogging, brukertype og ressursvalidering. I denne kjøringen hadde testprosjektet for offentlig aktør ingen kjørbare tester.
-- **Docker og database.** Docker-image ble bygget uten feil i Webbappen, og alle EF Core-migrasjonene ble kjørt mot en tom MariaDB 11.4-container. Oppstart.md viser også til at begge containere startet, pluss at innlogging fungerte i en tidligere Windows-kjøring.
-- **Sikkerhetsrelatert enhetstesting.** Testene har også dekket brukertype og innloggingsfunksjoner som ber Identity om å telle mislykkede forsøk for kontolåsing.
-- **Brukervennlighetstesting.** Vi har foreløpig ingen resultater fra brukervennlighetstesting.
+Databasepassord, tilkobling og opprettelse av tabeller håndteres automatisk. Docker-volumet bevarer data mellom stopp og oppstart.
+
+**Offentlig demokonto**
+
+- E-post `offentlig@example.com`
+- Passord `Passordet12345`
+
+Velg innlogging for offentlig aktør. Privat konto opprettes gjennom «Opprett bruker».
+
+Se [Oppstart.md](Oppstart.md) for alle kommandoer, Rider-oppsett, lagring og feilsøking.
+
+## Bruk av applikasjonen
+
+1. Opprett en privat konto. Registrer en tilgjengelig ressurs, velg plassering på kartet og lagre.
+2. Logg inn med offentlig demokonto. Opprett et behov med en type som matcher ressursen, for eksempel transport for et kjøretøy.
+3. Finn treffet i den offentlige oversikten og velg **Vurder ressurs** for å sende forespørselen.
+4. Logg inn som den private ressurseieren. Åpne forespørselen i **Innboks** og velg **Godta**. Sjekk at statusen blir **Tildelt**.
+5. Når ressursen er levert tilbake, åpner ressurseieren den samme samtalen i **Innboks** og velger **Frigi ressurs**. Tildelingen vises deretter som **Frigitt** i historikken.
+
+Ressurseieren bekrefter at ressursen er tilbake. En offentlig aktør kan følge statusen i den offentlige innboksen. Offentlig eide ressurser frigis også av eieren, fra offentlig innboks.
+
+Den offentlige innboksen er en felles arbeidsflate for beredskapskoordinering. Offentlige aktører kan lese og svare i alle tildelingstråder. Private aktører kan bare lese og svare i tråder knyttet til egne ressurser. Godkjenning, avslag og frigivelse krever eierskap til ressursen.
+
+## Gjennomførte tester
+
+### Automatiserte tester
+- **Mål:** Sjekke at logikken i applikasjonen fungerer som den skal, blant annet validering, innlogging, roller og tildelingsregler.
+- **Logikk:** Testprosjektet kjøres med `dotnet test Totalforsvaret.Tests/Totalforsvaret.Tests.csproj`. Tilgangstesten sjekker at offentlige aktører deler trådene, og at private aktører bare får tilgang til egne tråder. Tjenestetestene sjekker blant annet at eieren kan frigi en tildelt ressurs, og at andre brukere avvises. GitHub Actions kjører også testprosjektet.
+- **Resultat:** Siste lokale kjøring ga 127 beståtte tester.
+
+### XSS-sjekk i ressursoversikten
+- **Mål:** Sjekke at brukerinnhold ikke tolkes som HTML.
+- **Logikk:** Vi registrerte en ressurs med navnet `<b>Karttest</b>`.
+- **Resultat:** Oversikten viste HTML-taggene som vanlig tekst.
+
+### Lagring av spesialtegn
+- **Mål:** Sjekke at lagringen håndterer apostrofer.
+- **Logikk:** Vi registrerte en ressurs med navnet `O'Brien transport`.
+- **Resultat:** Apostrofen ble bevart i ressursoversikten.
+
+### MariaDB 11.4 i isolert Docker-container
+- **Mål:** Sjekke at statusendringer fra separate databasekontekster håndteres riktig.
+- **Logikk:** Vi kjørte sjekken mot MariaDB 11.4 i en isolert Docker-container.
+- **Resultat:** Et sent avslag overskrev ingen godkjenning. Da et behov ble avsluttet, ble ventende forespørsler avbrutt, og ressursen kunne forespørres på nytt.
+
+### Docker-oppstart
+- **Mål:** Sjekke at applikasjonen kan bygges og startes i Docker.
+- **Logikk:** Vi bygde webappens image, startet webappen og MariaDB og kjørte migrasjonene mot en tom database.
+- **Resultat:** Begge containere startet, og innlogging fungerte i en tidligere Windows-kjøring.
+
+## Oppstartflyt fra tom database 
+Gruppen startet appen og MariaDB via Aspire og testet tildelingsflyten over HTTPS. I nettleseren bekreftet vi at den gamle tildelingen var frigitt, og at en ny forespøsel for samme ressurs sto som "Venter på svar."
+
+En samlet gjennomkjøring i nettleseren med begge rollene, fra registrering til frigivelse, er foreløpig ikke dokumentert. Brukervennlighetstesting og oppstart på en ren maskin med Mac/Rider er foreløpig ikke verifisert.
 
 ## **Teknologistack** ##
 - .Net / ASP.NET core MVC som web rammeverk
 - Entity Framework Core for databasetilgang
 - Leaflet.js for interaktiv kartfunksjonalitet
 - .Net Aspire styrer flyten mellom applikasjonens tjenester i utvikling og kjøremiljø
+- MariaDB 11.4 som database
+- ASP.NET Core Identity for kontoer, innlogging og roller
+- Bootstrap i grensesnittet
+- Docker for containere til webappen og databasen
+
+## **Sikkerhet** ##
+
+- **SQL-injection:** Data leses og lagres med Entity Framework Core og parameterisert SQL. Brukerinput sendes som verdier og ikke som SQL-kode.
+- **CSRF:** POST-skjema er beskyttet med antiforgery-token.
+- **XSS:** Razor og kartets tekstfelter viser brukerinnhold som vanlig tekst. Vi testet dette ved å registrere en ressurs med navnet `<b>Karttest</b>`. HTML-taggene ble vist som tekst.
+- **Tilgang:** Rollepolicyer skiller private og offentlige aktører, og serveren sjekker eierskap ved handlinger på egne ressurser.
+
 
 ## **Bruk av KI** ##
-Vi brukte KI i planleggingsfasen for å få en bedre forståelse av hvordan vi skulle gjennomføre prosjektet slik at det møtte alle kravene. Det ble ikke brukt som en erstatning av eget arbeid, men heller som et verktøy for å oppnå forståelse i hvordan man utfører de ulike arbeidskravene. Vi fikk også forslag til HTML, CSS og JavaScript koder. Under utviklingen av prosjektet jobbet vi i lag med KI for å få svar på hvordan koden fungerte og eventuelle feilmeldinger. Vi hadde flere tilfeller der koden ikke ville kjøre, om det var lokalt etter en oppdatering fra main, eller når vi jobbet med sammenslåing av grener. Videre har gruppen brukt KI til å debugge, eventuell konflikter mellom Rider og Visual Studio Code. Vi brukte Codex for å analysere problemene og komme med løsningsforslag, og ChatGPT for å finne feil i HTTPS-oppsetter i Docker. Det ble også brukt Codex som hjelpemiddel for å beskrive i detalj i README hvordan man kjører systemet med docker.
+Vi brukte KI som støtte i planleggingen for å forstå kravene og hvordan vi kunne oppfylle dem. Under utviklingen brukte vi KI til å få forslag til hvordan vi kunne skrive og strukturere deler av koden, forstå feilmeldinger og feilsøke problemer. Vi brukte også KI til å feilsøke HTTPS-oppsettet i Docker og til å formulere oppstartsveiledningen i README. Gruppen vurderte forslagene og hadde ansvar for arbeidet som ble levert.
+
 
 ## **Eksempel på KI prompt** ##
-"Jeg får ikke programmet til å kjøre lokalt etter jeg pullet og fetchet fra main. Hvordan skal jeg fikse dette?"
+Eksempler på prompter vi brukte (noen på engelsk og noen på norsk):
+
+- "Jeg får ikke programmet til å kjøre lokalt etter jeg pullet og fetchet fra main. Hvordan skal jeg fikse dette?"
+- "Ser denne kodeblokken korrekt ut?"
+- "kan du gå igjennom denne pull requesten og se etter mulig regresjoner eller mulighet for forbedringer. Gjerne forklar koden der du ser det er hensiktsmessig."
+- "I’m going to refactor my inbox code, this is what Claude suggested I do. Take this into consideration and go through my code and give me the best suggestion you want to do. Do not change anything. Give me a step-by-step instruction for everything and explain why."
+- "Why won't my project trust localhost"
+- "We have made the repository public so our teacher can review it, but want to continue to work on the code as a team. How would we do that?"

@@ -1,0 +1,7 @@
+@model IReadOnlyList<Totalforsvaret.Models.resourcemodels.Resource>
+@{
+    Layout = null;
+    ViewData["PublicResourceOverview"] = true;
+}
+
+<partial name="/Areas/Privat/Views/Resource/Oversikt.cshtml" model="Model" />

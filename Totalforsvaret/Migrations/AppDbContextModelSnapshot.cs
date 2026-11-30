@@ -103,21 +103,20 @@ namespace Totalforsvaret.Migrations
                         .HasColumnType("longtext")
                         .HasColumnName("Beskrivelse");
 
-                    b.Property<DateTime?>("Frist")
-                        .HasColumnType("datetime(6)");
-
                     b.Property<string>("Kontaktperson")
                         .HasColumnType("longtext");
 
                     b.Property<string>("Kontaktpunkt")
                         .HasColumnType("longtext");
 
-                    b.Property<double?>("Latitude")
-                        .HasColumnType("double")
+                    b.Property<decimal?>("Latitude")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("decimal(9,6)")
                         .HasColumnName("Breddegrad");
 
-                    b.Property<double?>("Longitude")
-                        .HasColumnType("double")
+                    b.Property<decimal?>("Longitude")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("decimal(9,6)")
                         .HasColumnName("Lengdegrad");
 
                     b.Property<string>("Name")
@@ -125,7 +124,7 @@ namespace Totalforsvaret.Migrations
                         .HasColumnType("longtext")
                         .HasColumnName("Tittel");
 
-                    b.Property<int>("OffentligAktorId")
+                    b.Property<int?>("OffentligAktorId")
                         .HasColumnType("int")
                         .HasColumnName("OffentligAktørId");
 
@@ -148,6 +147,8 @@ namespace Totalforsvaret.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("CrisisId");
+
+                    b.HasIndex("OffentligAktorId");
 
                     b.ToTable("Behov");
                 });
@@ -185,6 +186,37 @@ namespace Totalforsvaret.Migrations
                     b.HasIndex("ResourceId", "Status");
 
                     b.ToTable("ResourceAssignments");
+                });
+
+            modelBuilder.Entity("Totalforsvaret.Areas.Offentlig.Models.ResourceMessage", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AssignmentId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("varchar(2000)");
+
+                    b.Property<int>("SenderUserId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("SentAtUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SenderUserId");
+
+                    b.HasIndex("AssignmentId", "SentAtUtc");
+
+                    b.ToTable("ResourceMessages");
                 });
 
             modelBuilder.Entity("Totalforsvaret.Areas.Privat.Models.EgenberedskapChecklistStatus", b =>
@@ -321,12 +353,14 @@ namespace Totalforsvaret.Migrations
                         .HasColumnType("longtext")
                         .HasColumnName("Beskrivelse");
 
-                    b.Property<double?>("Latitude")
-                        .HasColumnType("double")
+                    b.Property<decimal?>("Latitude")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("decimal(9,6)")
                         .HasColumnName("Breddegrad");
 
-                    b.Property<double?>("Longitude")
-                        .HasColumnType("double")
+                    b.Property<decimal?>("Longitude")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("decimal(9,6)")
                         .HasColumnName("Lengdegrad");
 
                     b.Property<string>("Name")
@@ -360,6 +394,53 @@ namespace Totalforsvaret.Migrations
                     b.HasIndex("OffentligAktorId");
 
                     b.ToTable("Kriser");
+                });
+
+            modelBuilder.Entity("Totalforsvaret.Models.CrisisMapAnnotation", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("CoordinatesJson")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<int>("CrisisId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(1500)
+                        .HasColumnType("varchar(1500)");
+
+                    b.Property<string>("Impact")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<string>("Risk")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("varchar(10)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CrisisId");
+
+                    b.ToTable("CrisisMapAnnotations");
                 });
 
             modelBuilder.Entity("Totalforsvaret.Models.resourcemodels.Category", b =>
@@ -465,6 +546,11 @@ namespace Totalforsvaret.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("varchar(100)");
 
+                    b.Property<DateTime>("RegistrertDato")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime(6)")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP(6)");
+
                     b.Property<DateTime?>("TilgjengeligFra")
                         .HasColumnType("datetime(6)");
 
@@ -510,9 +596,6 @@ namespace Totalforsvaret.Migrations
                 {
                     b.HasBaseType("Totalforsvaret.Models.Bruker");
 
-                    b.Property<string>("Organisasjonnummer")
-                        .HasColumnType("longtext");
-
                     b.HasDiscriminator().HasValue("Privat");
                 });
 
@@ -550,7 +633,14 @@ namespace Totalforsvaret.Migrations
                         .HasForeignKey("CrisisId")
                         .OnDelete(DeleteBehavior.Cascade);
 
+                    b.HasOne("Totalforsvaret.Areas.Offentlig.Models.Offentligaktør", "OffentligAktor")
+                        .WithMany()
+                        .HasForeignKey("OffentligAktorId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.Navigation("Crisis");
+
+                    b.Navigation("OffentligAktor");
                 });
 
             modelBuilder.Entity("Totalforsvaret.Areas.Offentlig.Models.ResourceAssignment", b =>
@@ -572,6 +662,25 @@ namespace Totalforsvaret.Migrations
                     b.Navigation("Resource");
                 });
 
+            modelBuilder.Entity("Totalforsvaret.Areas.Offentlig.Models.ResourceMessage", b =>
+                {
+                    b.HasOne("Totalforsvaret.Areas.Offentlig.Models.ResourceAssignment", "Assignment")
+                        .WithMany("Messages")
+                        .HasForeignKey("AssignmentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Totalforsvaret.Models.Bruker", "Sender")
+                        .WithMany()
+                        .HasForeignKey("SenderUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Assignment");
+
+                    b.Navigation("Sender");
+                });
+
             modelBuilder.Entity("Totalforsvaret.Areas.Privat.Models.EgenberedskapChecklistStatus", b =>
                 {
                     b.HasOne("Totalforsvaret.Models.Bruker", null)
@@ -583,7 +692,7 @@ namespace Totalforsvaret.Migrations
 
             modelBuilder.Entity("Totalforsvaret.Areas.Privat.Models.ProfilePhoto", b =>
                 {
-                    b.HasOne("Totalforsvaret.Areas.Privat.Models.Privataktor", null)
+                    b.HasOne("Totalforsvaret.Models.Bruker", null)
                         .WithOne()
                         .HasForeignKey("Totalforsvaret.Areas.Privat.Models.ProfilePhoto", "BrukerId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -594,9 +703,21 @@ namespace Totalforsvaret.Migrations
                 {
                     b.HasOne("Totalforsvaret.Areas.Offentlig.Models.Offentligaktør", "OffentligAktor")
                         .WithMany()
-                        .HasForeignKey("OffentligAktorId");
+                        .HasForeignKey("OffentligAktorId")
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("OffentligAktor");
+                });
+
+            modelBuilder.Entity("Totalforsvaret.Models.CrisisMapAnnotation", b =>
+                {
+                    b.HasOne("Totalforsvaret.Models.Crisis", "Crisis")
+                        .WithMany()
+                        .HasForeignKey("CrisisId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Crisis");
                 });
 
             modelBuilder.Entity("Totalforsvaret.Models.resourcemodels.EquipmentDetails", b =>
@@ -638,6 +759,11 @@ namespace Totalforsvaret.Migrations
                         .IsRequired();
 
                     b.Navigation("Resource");
+                });
+
+            modelBuilder.Entity("Totalforsvaret.Areas.Offentlig.Models.ResourceAssignment", b =>
+                {
+                    b.Navigation("Messages");
                 });
 
             modelBuilder.Entity("Totalforsvaret.Models.Crisis", b =>

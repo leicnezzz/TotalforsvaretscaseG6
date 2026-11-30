@@ -77,7 +77,7 @@
 
 .account-welcome {
     text-align: center;
-    margin: 0 auto 68px;
+    margin: 0 auto 28px;
     max-width: 650px;
 }
 
@@ -100,14 +100,14 @@
     width: 100%;
     max-width: 650px;
     margin-inline: auto;
-    padding: 54px clamp(26px, 5vw, 90px) 44px;
+    padding: 32px clamp(26px, 5vw, 90px) 32px;
     background: #fff;
     border-radius: 8px;
     box-shadow: 0 4px 12px rgb(0 0 0 / 8%);
 }
 
 .account-card-login {
-    padding-bottom: 70px;
+    padding-bottom: 40px;
 }
 
     .account-card-login::after {
@@ -254,6 +254,32 @@
 
     .account-links a {
         text-underline-offset: 3px;
+    }
+    
+/* Valget mellom privat og offentlig innlogging. Ligger atskilt fra hovedknappen, så det ikke trykkes på ved en feil. */
+.account-alternative {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    margin-top: 32px;
+    padding-top: 24px;
+    border-top: 1px solid #dde5de;
+    color: var(--account-muted);
+    font-size: 14px;
+}
+
+.account-alternative-link {
+    padding: 8px 16px;
+    border: 2px solid var(--account-green);
+    border-radius: 4px;
+    font-size: 14px;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+    .account-alternative-link:hover {
+        background: var(--account-background);
     }
 
 .account-help {

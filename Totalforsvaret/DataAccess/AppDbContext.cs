@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Totalforsvaret.Areas.Offentlig.Models;
 using Totalforsvaret.Areas.Privat.Models;
@@ -7,12 +7,17 @@ using Totalforsvaret.Models.resourcemodels;
 
 namespace Totalforsvaret.DataAccess;
 
+/// <summary>
+/// Maps application data and Identity accounts to the MariaDB schema.
+/// </summary>
 public class AppDbContext : IdentityUserContext<Bruker, int>
 {
     public AppDbContext(DbContextOptions<AppDbContext> options)
         : base(options)
     {
     }
+
+    public DbSet<CrisisMapAnnotation> CrisisMapAnnotations => Set<CrisisMapAnnotation>();
 
     public DbSet<Crisis> Crises => Set<Crisis>();
     public DbSet<Need> Needs => Set<Need>();
@@ -29,12 +34,19 @@ public class AppDbContext : IdentityUserContext<Bruker, int>
     public DbSet<EquipmentDetails> EquipmentDetails =>
         Set<EquipmentDetails>();
     
-    public DbSet<EgenberedskapChecklistStatus> EgenberedskapChecklistStatuses =>
-        Set<EgenberedskapChecklistStatus>();
+    public DbSet<EmergencyChecklistStatus> EmergencyChecklistStatuses =>
+        Set<EmergencyChecklistStatus>();
 	public DbSet<ProfilePhoto> ProfilePhotos => Set<ProfilePhoto>();
+    
+    public DbSet<ResourceMessage> ResourceMessages
+        => Set<ResourceMessage>();
+    
 	protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+        builder.Entity<CrisisMapAnnotation>()
+            .HasOne(a => a.Crisis).WithMany().HasForeignKey(a => a.CrisisId)
+            .OnDelete(DeleteBehavior.Cascade);
         builder.Entity<ResourceAssignment>(entity =>
         {
             entity.HasKey(a => a.Id);
@@ -49,25 +61,68 @@ public class AppDbContext : IdentityUserContext<Bruker, int>
                 .HasForeignKey(a => a.ResourceId)
                 .OnDelete(DeleteBehavior.Restrict);
 
+            entity.Property(a => a.Status).IsConcurrencyToken();
+
             entity.HasIndex(a => new { a.ResourceId, a.Status });
             entity.HasIndex(a => new { a.NeedId, a.Status });
         });
+        
+        builder.Entity<ResourceMessage>(entity =>
+        {
+            entity.HasKey(message => message.Id);
 
-		builder.Entity<ProfilePhoto>(entity =>
-		{
-			entity.HasKey(photo => photo.BrukerId);
-			entity.Property(photo => photo.ContentType).HasMaxLength(16);
+            entity.Property(message => message.Body)
+                .IsRequired()
+                .HasMaxLength(2000);
 
-			entity.HasOne<Privataktor>()
-				.WithOne()
-				.HasForeignKey<ProfilePhoto>(photo => photo.BrukerId)
-				.OnDelete(DeleteBehavior.Cascade);
-		});
+            entity.HasOne(message => message.Assignment)
+                .WithMany(assignment => assignment.Messages)
+                .HasForeignKey(message => message.AssignmentId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(message => message.Sender)
+                .WithMany()
+                .HasForeignKey(message => message.SenderUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasIndex(message => new
+            {
+                message.AssignmentId,
+                message.SentAtUtc
+            });
+        });
+        
+
+        builder.Entity<ProfilePhoto>(entity =>
+        {
+            entity.HasKey(photo => photo.BrukerId);
+            entity.Property(photo => photo.ContentType).HasMaxLength(16);
+
+            entity.HasOne<Bruker>()
+                .WithOne()
+                .HasForeignKey<ProfilePhoto>(photo => photo.BrukerId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
 
 		builder.Entity<Bruker>()
             .HasDiscriminator<string>("BrukerType")
-            .HasValue<Privataktor>("Privat")
-            .HasValue<Offentligaktør>("Offentlig");
+            .HasValue<PrivateActor>("Privat")
+            .HasValue<PublicActor>("Offentlig");
+
+        builder.Entity<Need>()
+            .Property(need => need.Priority)
+            .HasConversion(priority => priority.ToNorwegianText(), value => NeedPriorityText.FromStoredValue(value))
+            .HasColumnType("longtext");
+
+        builder.Entity<Need>()
+            .Property(need => need.Type)
+            .HasConversion(type => type.ToNorwegianText(), value => NeedTypeText.FromStoredValue(value))
+            .HasColumnType("longtext");
+
+        builder.Entity<Need>()
+            .Property(need => need.Status)
+            .HasConversion(status => status.ToNorwegianText(), value => NeedStatusText.FromStoredValue(value))
+            .HasColumnType("longtext");
 
         builder.Entity<Need>()
             .HasOne(n => n.Crisis)
@@ -76,12 +131,32 @@ public class AppDbContext : IdentityUserContext<Bruker, int>
             .OnDelete(DeleteBehavior.Cascade);
 
         builder.Entity<Need>()
-            .Ignore(n => n.OffentligAktor);
+            .HasOne(n => n.OffentligAktor)
+            .WithMany()
+            .HasForeignKey(n => n.OffentligAktorId)
+            .OnDelete(DeleteBehavior.SetNull);
+        
+
+        builder.Entity<Crisis>()
+            .Property(crisis => crisis.Type)
+            .HasConversion(type => type.ToNorwegianText(), value => CrisisTypeText.FromStoredValue(value))
+            .HasColumnType("longtext");
+
+        builder.Entity<Crisis>()
+            .Property(crisis => crisis.Severity)
+            .HasConversion(severity => severity.ToNorwegianText(), value => CrisisSeverityText.FromStoredValue(value))
+            .HasColumnType("longtext");
+
+        builder.Entity<Crisis>()
+            .Property(crisis => crisis.Status)
+            .HasConversion(status => status.ToNorwegianText(), value => CrisisStatusText.FromStoredValue(value))
+            .HasColumnType("longtext");
 
         builder.Entity<Crisis>()
             .HasOne(c => c.OffentligAktor)
             .WithMany()
-            .HasForeignKey(c => c.OffentligAktorId);
+            .HasForeignKey(c => c.OffentligAktorId)
+            .OnDelete(DeleteBehavior.SetNull);
 
         builder.Entity<Resource>(entity =>
         {
@@ -92,8 +167,11 @@ public class AppDbContext : IdentityUserContext<Bruker, int>
 
             entity.Property(resource => resource.Longitude)
                 .HasPrecision(9, 6);
+            
+            // Ressurser som finnes fra før, får dagens dato
+            entity.Property(resource => resource.RegistrertDato)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP(6)");
 
-            // Knytter ressursen til den eksisterende Identity-brukeren.
             entity.HasOne(resource => resource.Bruker)
                 .WithMany()
                 .HasForeignKey(resource => resource.BrukerId)
@@ -139,8 +217,9 @@ public class AppDbContext : IdentityUserContext<Bruker, int>
                 Name = "Equipment"
             }
         );
-        builder.Entity<EgenberedskapChecklistStatus>(entity =>
+        builder.Entity<EmergencyChecklistStatus>(entity =>
         {
+            entity.ToTable("EgenberedskapChecklistStatuses");
             entity.HasKey(status => new { status.BrukerId, status.ItemId });
             entity.Property(status => status.ItemId).HasMaxLength(80);
 

@@ -5,10 +5,11 @@ using Totalforsvaret.Models;
 namespace Totalforsvaret.DataAccess;
 
 
-// Fomålet med denne er KUN og tilatte offentlig bruker til demoen for å slippe
-// full administrasjons admin panel. 
 public static class TestUserSeeder
 {
+    /// <summary>
+    /// Creates the public demonstration account if it does not already exist.
+    /// </summary>
     public static async Task SeedAsync(IServiceProvider services)
     {
         var users = services.GetRequiredService<UserManager<Bruker>>();
@@ -19,7 +20,7 @@ public static class TestUserSeeder
 
         if (eksisterende != null)
         {
-            if (eksisterende is not Offentligaktør)
+            if (eksisterende is not PublicActor)
             {
                 throw new InvalidOperationException(
                     "Testkontoens e-post er allerede brukt av en privat konto.");
@@ -28,7 +29,7 @@ public static class TestUserSeeder
             return;
         }
 
-        var bruker = new Offentligaktør
+        var user = new PublicActor
         {
             UserName = email,
             Email = email,
@@ -38,9 +39,8 @@ public static class TestUserSeeder
         };
 
 
-        // JA vi vett at dette er VELDIG VELDIG VELDIG sårbart men for test versjonen funker det :)
         var resultat = await users.CreateAsync(
-            bruker,
+            user,
             "Passordet12345");
 
         if (!resultat.Succeeded)

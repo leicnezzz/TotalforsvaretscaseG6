@@ -1,9 +1,9 @@
+using Totalforsvaret.Controllers;
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
-using Microsoft.EntityFrameworkCore;
 using Totalforsvaret.Areas.Offentlig.Models;
 using Totalforsvaret.Areas.Offentlig.ViewModels;
 using Totalforsvaret.DataAccess;
@@ -12,49 +12,62 @@ using Totalforsvaret.Models;
 namespace Totalforsvaret.Areas.Offentlig.Controllers;
 
 
-[Area("Offentlig")]
-[Authorize(Policy = "KunOffentlig")]
+[Area("Offentlig"), Authorize(Policy = "KunOffentlig")]
 
+/// <summary>
+/// Manages needs used by the public actor workflows.
+/// </summary>
 public class NeedController : Controller
 {
-    private readonly AppDbContext _context;
+    private readonly INeedRepository _needs;
+    private readonly ICrisisRepository _crises;
     private readonly UserManager<Bruker> _userManager;
 
     public NeedController(
-        AppDbContext context,
+        INeedRepository needs,
+        ICrisisRepository crises,
         UserManager<Bruker> userManager)
     {
-        _context = context;
+        _needs = needs;
+        _crises = crises;
         _userManager = userManager;
     }
 
-    // Åpner skjemaet og henter eksisterende kriser.
+    /// <summary>
+    /// Opens the need form using the crises selected on the overview, if any.
+    /// </summary>
     [HttpGet]
-    public async Task<IActionResult> Create()
+    public async Task<IActionResult> Create(int? crisisId = null)
     {
+        var openCrisisIds = GetOpenCrisisIds();
         var viewModel = new NeedCreateViewModel
         {
-            Crises = await GetCrisesAsync()
+            Crises = await GetCrisesAsync(openCrisisIds),
+            CrisisLocations = await _crises.ListMapPointsAsync(openCrisisIds),
+            CrisisId = openCrisisIds.Count == 1 ? openCrisisIds[0] :
+                openCrisisIds.Count == 0 ? crisisId : null,
+            Status = NeedStatus.InProgress
         };
 
         return View(viewModel);
     }
 
-    // Kontrollerer og lagrer behovet.
-    [HttpPost]
-    [ValidateAntiForgeryToken]
+    /// <summary>
+    /// Registers a need for the signed-in public actor and checks the selected crisis against the
+    /// form's options.
+    /// </summary>
+    [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Create(NeedCreateViewModel viewModel)
     {
-        // var bruker = await _userManager.GetUserAsync(User);
+        var user = await _userManager.GetUserAsync(User);
 
-        // if (bruker is not Offentligaktør offentligAktor)
-        //    return Forbid();
+        if (user is not PublicActor publicActor)
+            return Forbid();
 
-        // Kontrollerer at den valgte krisen finnes.
-        var crisisExists = await _context.Crises
-            .AnyAsync(c => c.Id == viewModel.CrisisId);
-
-        if (!crisisExists)
+        var openCrisisIds = GetOpenCrisisIds();
+        if (viewModel.CrisisId is int crisisId &&
+            ((openCrisisIds.Count > 0 && !openCrisisIds.Contains(crisisId)) ||
+             !await _crises.ExistsAsync(crisisId)))
         {
             ModelState.AddModelError(
                 nameof(viewModel.CrisisId),
@@ -63,190 +76,123 @@ public class NeedController : Controller
 
         if (!ModelState.IsValid)
         {
-            viewModel.Crises = await GetCrisesAsync();
+            viewModel.Crises = await GetCrisesAsync(openCrisisIds);
+            viewModel.CrisisLocations = await _crises.ListMapPointsAsync(openCrisisIds);
             return View(viewModel);
         }
 
-        // Oppretter behovet med riktig aktørtilknytning.
         var need = new Need
         {
             Name = viewModel.Name.Trim(),
-            Type = viewModel.Type.Trim(),
+            Type = viewModel.Type!.Value,
             Description = viewModel.Description.Trim(),
-            Priority = viewModel.Priority,
-            Status = viewModel.Status,
+            Priority = viewModel.Priority!.Value,
+            Status = viewModel.Status!.Value,
             Latitude = viewModel.Latitude!.Value,
             Longitude = viewModel.Longitude!.Value,
             CrisisId = viewModel.CrisisId,
-            // OffentligAktorId = offentligAktor.Id
+            OffentligAktorId = publicActor.Id
         };
 
-        _context.Needs.Add(need);
-        await _context.SaveChangesAsync();
+        await _needs.AddAsync(need);
 
-        return RedirectToAction(
-            "Index", "OffentligAktor", new { area = "" });
+        return LocalRedirect(this.OverviewUrl(viewModel.CrisisId));
     }
+
+    private List<int> GetOpenCrisisIds() => Request.Query["hendelser"]
+        .Select(value => int.TryParse(value, out var id) ? id : 0)
+        .Where(id => id > 0)
+        .Distinct()
+        .ToList();
+
+    private async Task<IEnumerable<SelectListItem>> GetCrisesAsync(List<int>? openCrisisIds = null)
+    {
+        var options = await _crises.ListOptionsAsync(openCrisisIds);
+        return options.Select(option => new SelectListItem(option.Name, option.Id.ToString())).ToList();
+    }
+
     [HttpGet]
-    public IActionResult CreateMultiple()
+    public async Task<IActionResult> Edit(int id)
     {
-        return View(new MultipleNeedsViewModel());
-    }
+        var need = await _needs.FindAsync(id);
 
-    [HttpPost]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> CreateMultiple(
-        MultipleNeedsViewModel viewModel)
-    {
-        if (!ModelState.IsValid)
-            return View(viewModel);
+        if (need == null)
+            return NotFound();
 
-        var needs = viewModel.Needs.Select(item => new Need
-        {
-            Name = item.Name.Trim(),
-            Type = item.Type.Trim(),
-            Description = item.Description.Trim(),
-            Priority = item.Priority,
-            Status = item.Status,
-            Latitude = viewModel.Latitude!.Value,
-            Longitude = viewModel.Longitude!.Value
-        }).ToList();
-
-        _context.Needs.AddRange(needs);
-        await _context.SaveChangesAsync();
-
-        TempData["NeedSuccessMessage"] = needs.Count == 1
-            ? "Behovet er registrert."
-            : $"{needs.Count} behov er registrert.";
-
-        if (Request.Headers["X-Requested-With"] == "XMLHttpRequest")
-        {
-            return Json(new
-            {
-                redirectUrl = Url.Action("Index", "OffentligAktor", new { area = "" })
-            });
-        }
-
-        return RedirectToAction(
-            "Index", "OffentligAktor", new { area = "" });
-    }
-    // Henter krisene som kan velges i skjemaet.
-    private async Task<IEnumerable<SelectListItem>> GetCrisesAsync()
-    {
-        return await _context.Crises
-            .OrderBy(c => c.Name)
-            .Select(c => new SelectListItem
-            {
-                Value = c.Id.ToString(),
-                Text = c.Name
-            })
-            .ToListAsync();
-    }
-    [HttpGet]
-public async Task<IActionResult> Edit(int id)
-{
-    var need = await _context.Needs
-        .AsNoTracking()
-        .SingleOrDefaultAsync(n => n.Id == id);
-
-    if (need == null)
-        return NotFound();
-
-    ViewData["EditId"] = id;
-
-    var viewModel = new NeedCreateViewModel
-    {
-        Name = need.Name,
-        Type = need.Type,
-        Description = need.Description,
-        Priority = need.Priority,
-        Status = need.Status,
-        CrisisId = need.CrisisId,
-        Latitude = need.Latitude,
-        Longitude = need.Longitude,
-        Crises = await GetCrisesAsync()
-    };
-
-    return View("Create", viewModel);
-}
-
-[HttpPost]
-[ValidateAntiForgeryToken]
-public async Task<IActionResult> Edit(
-    int id,
-    NeedCreateViewModel viewModel)
-{
-    var need = await _context.Needs
-        .SingleOrDefaultAsync(n => n.Id == id);
-
-    if (need == null)
-        return NotFound();
-
-    if (viewModel.CrisisId is int crisisId &&
-        !await _context.Crises.AnyAsync(c => c.Id == crisisId))
-    {
-        ModelState.AddModelError(
-            nameof(viewModel.CrisisId),
-            "Velg en gyldig krise.");
-    }
-
-    if (viewModel.Latitude.HasValue &&
-        (double.IsNaN(viewModel.Latitude.Value) ||
-         viewModel.Latitude < -90 ||
-         viewModel.Latitude > 90))
-    {
-        ModelState.AddModelError(
-            nameof(viewModel.Latitude),
-            "Ugyldig breddegrad.");
-    }
-    
-    if (viewModel.Longitude.HasValue &&
-        (double.IsNaN(viewModel.Longitude.Value) ||
-         viewModel.Longitude < -180 ||
-         viewModel.Longitude > 180))
-    {
-        ModelState.AddModelError(
-            nameof(viewModel.Longitude),
-            "Ugyldig lengdegrad.");
-    }
-
-    if (!ModelState.IsValid)
-    {
         ViewData["EditId"] = id;
-        viewModel.Crises = await GetCrisesAsync();
+
+        var viewModel = new NeedCreateViewModel
+        {
+            Name = need.Name,
+            Type = need.Type == NeedType.Unspecified ? null : need.Type,
+            Description = need.Description,
+            Priority = need.Priority == NeedPriority.Unspecified ? null : need.Priority,
+            Status = need.Status == NeedStatus.Unspecified ? null : need.Status,
+            CrisisId = need.CrisisId,
+            Latitude = need.Latitude,
+            Longitude = need.Longitude,
+            Crises = await GetCrisesAsync()
+        };
+
         return View("Create", viewModel);
     }
 
-    need.Name = viewModel.Name.Trim();
-    need.Type = viewModel.Type.Trim();
-    need.Description = viewModel.Description.Trim();
-    need.Priority = viewModel.Priority;
-    need.Status = viewModel.Status;
-    need.CrisisId = viewModel.CrisisId;
-    need.Latitude = viewModel.Latitude;
-    need.Longitude = viewModel.Longitude;
+    /// <summary>
+    /// Updates a need after validating its coordinates and checking that the selected crisis
+    /// exists.
+    /// </summary>
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Edit(
+        int id,
+        NeedCreateViewModel viewModel)
+    {
+        var need = await _needs.FindAsync(id, trackChanges: true);
 
-    await _context.SaveChangesAsync();
+        if (need == null)
+            return NotFound();
 
-    return RedirectToAction(
-        "Index", "OffentligAktor", new { area = "" });
-}
-[HttpPost]
-[ValidateAntiForgeryToken]
-public async Task<IActionResult> Delete(int id)
-{
-    var need = await _context.Needs
-        .SingleOrDefaultAsync(n => n.Id == id);
+        if (viewModel.CrisisId is int crisisId &&
+            !await _crises.ExistsAsync(crisisId))
+        {
+            ModelState.AddModelError(
+                nameof(viewModel.CrisisId),
+                "Velg en gyldig krise.");
+        }
 
-    if (need == null)
-        return NotFound();
+        if (!ModelState.IsValid)
+        {
+            ViewData["EditId"] = id;
+            viewModel.Crises = await GetCrisesAsync();
+            return View("Create", viewModel);
+        }
 
-    _context.Needs.Remove(need);
-    await _context.SaveChangesAsync();
+        need.Name = viewModel.Name.Trim();
+        need.Type = viewModel.Type!.Value;
+        need.Description = viewModel.Description.Trim();
+        need.Priority = viewModel.Priority!.Value;
+        need.Status = viewModel.Status!.Value;
+        need.CrisisId = viewModel.CrisisId;
+        need.Latitude = viewModel.Latitude;
+        need.Longitude = viewModel.Longitude;
 
-    return RedirectToAction(
-        "Index",
-        "OffentligAktor",
-        new { area = "" });
-}
+        await _needs.UpdateAsync(need);
+
+        return LocalRedirect(this.OverviewUrl());
+    }
+
+    /// <summary>
+    /// Deletes a need and its resource assignments together.
+    /// </summary>
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Delete(int id)
+    {
+        var need = await _needs.FindAsync(id, trackChanges: true);
+
+        if (need == null)
+            return NotFound();
+
+        await _needs.DeleteAsync(need);
+
+        return LocalRedirect(this.OverviewUrl());
+    }
 }

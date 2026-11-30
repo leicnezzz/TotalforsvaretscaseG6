@@ -45,7 +45,10 @@ Lagre det samme passordet lokalt for AppHost:
 dotnet user-secrets set "Parameters:https-password" "<sertifikatpassord>" --project Totalforsvaret.AppHost
 ```
 
-Sertifikatet og passordet gjenbrukes ved senere oppstarter. Passord og sertifikatfiler skal holdes utenfor Git.
+> [!IMPORTANT]
+> Sertifikatet og passordet gjenbrukes ved senere oppstarter. Passord og sertifikatfiler skal holdes utenfor Git.
+
+
 
 ## 3. Start applikasjonen
 
@@ -60,9 +63,10 @@ AppHost starter MariaDB 11.4 og webappen i hver sin Docker-container. Databasepa
 
 ## 4. Logg inn
 
-Offentlig demokonto:
-E-post: offentlig@example.com
-Passord: Passordet12345
+> [!IMPORTANT]
+> Offentlig demokonto:
+> E-post: offentlig@example.com
+> Passord: Passordet12345
 
 Velg innlogging for offentlig aktør. Kontoen opprettes i Development-miljøet dersom den mangler. En eksisterende konto beholder sitt passord.
 
@@ -91,4 +95,4 @@ dotnet test Totalforsvaret.Tests/Totalforsvaret.Tests.csproj
 
 ## Verifisering
 
-Begge containere og innlogging er verifisert i en Windows- og Ryder versjon.
+Begge containere og innlogging er verifisert i en Windows- og Rider versjon.

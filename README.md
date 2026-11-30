@@ -16,6 +16,20 @@ Paratus bruker ASP.NET Core MVC. Kontrollerne håndterer forespørsler, Razor-vi
 
 ASP.NET Core Identity håndterer kontoer og innlogging. Rollepolicyer skiller private og offentlige aktører, og serveren sjekker eierskap ved handlinger på egne ressurser. POST-skjema beskyttes med antiforgery-token. EF Core og parameterisert SQL håndterer databaseverdier, og Razor og kartets tekstfelter viser brukerinnhold som tekst.
 
+### Mappestruktur
+
+Løsningen følger MVC-mønsteret: Models beskriver data, Views viser grensesnittet, og Controllers tar imot forespørsler og kobler de to sammen. ViewModels brukes for å sende data tilpasset visningen til viewene.
+
+- `Areas/Offentlig` og `Areas/Privat`: Egne Controllers, Models og Views for offentlige og private aktører. `Offentlig` har også egne ViewModels.
+- `Areas/Shared`: Delen som begge aktørtypene bruker. Her ligger blant annet `AccountController` for innlogging og registrering, `HomeController` for forsiden, de felles modellene (for eksempel `Bruker`, `Crisis` og `Resource`), den felles layouten `_Layout.cshtml` og en ViewComponent (`IncidentAlertViewComponent`).
+- `DataAccess`: Kode som snakker med databasen. `AppDbContext` kobler Entity Framework Core og Identity til MariaDB, og repository-klassene (for eksempel `CrisisRepository` og `ResourceRepository`) leser og lagrer data.
+- `Migrations`: Databaseendringer fra Entity Framework Core som bygger opp og endrer tabellene steg for steg.
+- `Services`: Forretningslogikk i egne tjenesteklasser, for eksempel `ResourceAssignmentService`, `ResourceMatchingService` og `InboxService`.
+- `wwwroot`: Statiske filer: CSS, JavaScript, bilder og bibliotekene Bootstrap, jQuery og Leaflet (kartet).
+- `Totalforsvaret.AppHost`: Aspire-prosjektet som starter applikasjonen sammen med databasen.
+- `Totalforsvaret.ServiceDefaults`: Felles oppsett for Aspire.
+- `Totalforsvaret.Tests`: Automatiserte tester for controllere, modeller og innlogging.
+
 ## Oppstart med Docker og Aspire
 
 Installer .NET 10 SDK, Docker Desktop og Visual Studio eller Rider med støtte for .NET 10 og Aspire.
@@ -51,14 +65,33 @@ Den offentlige innboksen er en felles arbeidsflate for beredskapskoordinering. O
 
 ## Gjennomførte tester
 
-- **XSS-sjekk i ressursoversikten.** Vi registrerte en ressurs med navnet `<b>Karttest</b>`. Oversikten viste HTML-taggene som vanlig tekst.
-- **Lagring av spesialtegn.** Vi registrerte en ressurs med navnet `O'Brien transport` og bekreftet i ressursoversikten at apostrofen ble bevart. Sjekken bekrefter at lagringen håndterer apostrofer.
-- **Automatiserte tester.** Kjør `dotnet test Totalforsvaret.Tests/Totalforsvaret.Tests.csproj` for å teste blant annet validering, innlogging, roller og tildelingsregler. GitHub Actions kjører også testprosjektet. Siste lokale kjøring ga 127 beståtte tester. Tilgangstesten sjekker at offentlige aktører deler trådene, og at private aktører bare får tilgang til egne tråder. Tjenestetestene sjekker blant annet at eieren kan frigi en tildelt ressurs, og at andre brukere avvises.
-- **MariaDB 11.4.** Vi sjekket statusendringer fra separate databasekontekster i en isolert Docker-container. Et sent avslag overskrev ingen godkjenning. Da et behov ble avsluttet, ble ventende forespørsler avbrutt, og ressursen kunne forespørres på nytt.
-- **Docker-oppstart.** Vi bygde webappens image, startet webapp og MariaDB og kjørte migrasjonene mot en tom database. Begge containere startet, og innlogging fungerte i en tidligere Windows-kjøring.
+### Automatiserte tester
+- **Mål:** Sjekke at logikken i applikasjonen fungerer som den skal, blant annet validering, innlogging, roller og tildelingsregler.
+- **Logikk:** Testprosjektet kjøres med `dotnet test Totalforsvaret.Tests/Totalforsvaret.Tests.csproj`. Tilgangstesten sjekker at offentlige aktører deler trådene, og at private aktører bare får tilgang til egne tråder. Tjenestetestene sjekker blant annet at eieren kan frigi en tildelt ressurs, og at andre brukere avvises. GitHub Actions kjører også testprosjektet.
+- **Resultat:** Siste lokale kjøring ga 127 beståtte tester.
+
+### XSS-sjekk i ressursoversikten
+- **Mål:** Sjekke at brukerinnhold ikke tolkes som HTML.
+- **Logikk:** Vi registrerte en ressurs med navnet `<b>Karttest</b>`.
+- **Resultat:** Oversikten viste HTML-taggene som vanlig tekst.
+
+### Lagring av spesialtegn
+- **Mål:** Sjekke at lagringen håndterer apostrofer.
+- **Logikk:** Vi registrerte en ressurs med navnet `O'Brien transport`.
+- **Resultat:** Apostrofen ble bevart i ressursoversikten.
+
+### MariaDB 11.4 i isolert Docker-container
+- **Mål:** Sjekke at statusendringer fra separate databasekontekster håndteres riktig.
+- **Logikk:** Vi kjørte sjekken mot MariaDB 11.4 i en isolert Docker-container.
+- **Resultat:** Et sent avslag overskrev ingen godkjenning. Da et behov ble avsluttet, ble ventende forespørsler avbrutt, og ressursen kunne forespørres på nytt.
+
+### Docker-oppstart
+- **Mål:** Sjekke at applikasjonen kan bygges og startes i Docker.
+- **Logikk:** Vi bygde webappens image, startet webappen og MariaDB og kjørte migrasjonene mot en tom database.
+- **Resultat:** Begge containere startet, og innlogging fungerte i en tidligere Windows-kjøring.
 
 ## Oppstartflyt fra tom database 
-Gruppen startet appen og MariaDB via Aspir og testet tildelingsflyten over HTTPS. I nettleseren bekreftet vi at den gamle tildelingen var frigitt, og at en ny forespøsel for samme ressurs sto som "Venter på svar."
+Gruppen startet appen og MariaDB via Aspire og testet tildelingsflyten over HTTPS. I nettleseren bekreftet vi at den gamle tildelingen var frigitt, og at en ny forespøsel for samme ressurs sto som "Venter på svar."
 
 En samlet gjennomkjøring i nettleseren med begge rollene, fra registrering til frigivelse, er foreløpig ikke dokumentert. Brukervennlighetstesting og oppstart på en ren maskin med Mac/Rider er foreløpig ikke verifisert.
 
@@ -67,11 +100,25 @@ En samlet gjennomkjøring i nettleseren med begge rollene, fra registrering til 
 - Entity Framework Core for databasetilgang
 - Leaflet.js for interaktiv kartfunksjonalitet
 - .Net Aspire styrer flyten mellom applikasjonens tjenester i utvikling og kjøremiljø
+- MariaDB 11.4 som database
+- ASP.NET Core Identity for kontoer, innlogging og roller
+- Bootstrap i grensesnittet
+- Docker for containere til webappen og databasen
+
+## **Sikkerhet** ##
+
+- **SQL-injection:** Data leses og lagres med Entity Framework Core og parameterisert SQL. Brukerinput sendes som verdier og ikke som SQL-kode.
+- **CSRF:** POST-skjema er beskyttet med antiforgery-token.
+- **XSS:** Razor og kartets tekstfelter viser brukerinnhold som vanlig tekst. Vi testet dette ved å registrere en ressurs med navnet `<b>Karttest</b>`. HTML-taggene ble vist som tekst.
+- **Tilgang:** Rollepolicyer skiller private og offentlige aktører, og serveren sjekker eierskap ved handlinger på egne ressurser.
+
 
 ## **Bruk av KI** ##
 Vi brukte KI som støtte i planleggingen for å forstå kravene og hvordan vi kunne oppfylle dem. Under utviklingen brukte vi KI til å få forslag til hvordan vi kunne skrive og strukturere deler av koden, forstå feilmeldinger og feilsøke problemer. Vi brukte også KI til å feilsøke HTTPS-oppsettet i Docker og til å formulere oppstartsveiledningen i README. Gruppen vurderte forslagene og hadde ansvar for arbeidet som ble levert.
 
+
 ## **Eksempel på KI prompt** ##
-"Jeg får ikke programmet til å kjøre lokalt etter jeg pullet og fetchet fra main. Hvordan skal jeg fikse dette?"
-"Kan du se gjennom systemet etter tydlige bugs og beskrive hva som er galt, og en mulig løsning?"
-"Ser denne kodeblokken korrekt ut?" 
+Eksempler på prompter vi brukte:
+
+- "Jeg får ikke programmet til å kjøre lokalt etter jeg pullet og fetchet fra main. Hvordan skal jeg fikse dette?"
+- "Ser denne kodeblokken korrekt ut?"

@@ -45,7 +45,10 @@ Lagre det samme passordet lokalt for AppHost:
 dotnet user-secrets set "Parameters:https-password" "<sertifikatpassord>" --project Totalforsvaret.AppHost
 ```
 
-Sertifikatet og passordet gjenbrukes ved senere oppstarter. Passord og sertifikatfiler skal holdes utenfor Git.
+> [!IMPORTANT]
+> Sertifikatet og passordet gjenbrukes ved senere oppstarter. Passord og sertifikatfiler skal holdes utenfor Git.
+
+
 
 ## 3. Start applikasjonen
 

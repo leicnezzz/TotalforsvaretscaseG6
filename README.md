@@ -72,8 +72,17 @@ En samlet gjennomkjøring i nettleseren med begge rollene, fra registrering til 
 - Bootstrap i grensesnittet
 - Docker for containere til webappen og databasen
 
+## **Sikkerhet** ##
+
+- **SQL-injection:** Data leses og lagres med Entity Framework Core og parameterisert SQL. Brukerinput sendes som verdier og ikke som SQL-kode.
+- **CSRF:** POST-skjema er beskyttet med antiforgery-token.
+- **XSS:** Razor og kartets tekstfelter viser brukerinnhold som vanlig tekst. Vi testet dette ved å registrere en ressurs med navnet `<b>Karttest</b>`. HTML-taggene ble vist som tekst.
+- **Tilgang:** Rollepolicyer skiller private og offentlige aktører, og serveren sjekker eierskap ved handlinger på egne ressurser.
+
+
 ## **Bruk av KI** ##
 Vi brukte KI som støtte i planleggingen for å forstå kravene og hvordan vi kunne oppfylle dem. Under utviklingen brukte vi KI til å få forslag til hvordan vi kunne skrive og strukturere deler av koden, forstå feilmeldinger og feilsøke problemer. Vi brukte også KI til å feilsøke HTTPS-oppsettet i Docker og til å formulere oppstartsveiledningen i README. Gruppen vurderte forslagene og hadde ansvar for arbeidet som ble levert.
+
 
 ## **Eksempel på KI prompt** ##
 Eksempler på prompter vi brukte:

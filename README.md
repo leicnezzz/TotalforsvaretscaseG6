@@ -38,14 +38,16 @@ Installer .NET 10 SDK, Docker Desktop og Visual Studio eller Rider med støtte f
 2. Start Docker Desktop med Linux-containere.
 3. Gjennomfør HTTPS-engangsoppsettet i [Oppstart.md](Oppstart.md).
 4. Start `Totalforsvaret.AppHost` med profilen `https`. I Rider brukes en Aspire Host-kjørekonfigurasjon.
-5. Vent til MariaDB og webappen har startet. Åpne HTTPS-lenken for `totalforsvaret` i Aspire-dashboardet.
+> [!NOTE] 
+> Vent til MariaDB og webappen har startet. Åpne HTTPS-lenken for `totalforsvaret` i Aspire-dashboardet.
 
-Databasepassord, tilkobling og opprettelse av tabeller håndteres automatisk. Docker-volumet bevarer data mellom stopp og oppstart.
 
-**Offentlig demokonto**
+ Databasepassord, tilkobling og opprettelse av tabeller håndteres automatisk. Docker-volumet bevarer data mellom stopp og oppstart.
 
-- E-post `offentlig@example.com`
-- Passord `Passordet12345`
+> [!TIP] 
+> **Offentlig demokonto**
+> - E-post `offentlig@example.com`
+> - Passord `Passordet12345`
 
 Velg innlogging for offentlig aktør. Privat konto opprettes gjennom «Opprett bruker».
 
@@ -61,7 +63,8 @@ Se [Oppstart.md](Oppstart.md) for alle kommandoer, Rider-oppsett, lagring og fei
 
 Ressurseieren bekrefter at ressursen er tilbake. En offentlig aktør kan følge statusen i den offentlige innboksen. Offentlig eide ressurser frigis også av eieren, fra offentlig innboks.
 
-Den offentlige innboksen er en felles arbeidsflate for beredskapskoordinering. Offentlige aktører kan lese og svare i alle tildelingstråder. Private aktører kan bare lese og svare i tråder knyttet til egne ressurser. Godkjenning, avslag og frigivelse krever eierskap til ressursen.
+> [!IMPORTANT]
+> Den offentlige innboksen er en felles arbeidsflate for beredskapskoordinering. Offentlige aktører kan lese og svare i alle tildelingstråder. Private aktører kan bare lese og svare i tråder knyttet til egne ressurser. Godkjenning, avslag og frigivelse krever eierskap til ressursen.
 
 ## Gjennomførte tester
 
@@ -93,7 +96,8 @@ Den offentlige innboksen er en felles arbeidsflate for beredskapskoordinering. O
 ## Oppstartflyt fra tom database 
 Gruppen startet appen og MariaDB via Aspire og testet tildelingsflyten over HTTPS. I nettleseren bekreftet vi at den gamle tildelingen var frigitt, og at en ny forespøsel for samme ressurs sto som "Venter på svar."
 
-En samlet gjennomkjøring i nettleseren med begge rollene, fra registrering til frigivelse, er foreløpig ikke dokumentert. Brukervennlighetstesting og oppstart på en ren maskin med Mac/Rider er foreløpig ikke verifisert.
+> [!WARNING]
+> En samlet gjennomkjøring i nettleseren med begge rollene, fra registrering til frigivelse, er foreløpig ikke dokumentert. Brukervennlighetstesting og oppstart på en ren maskin med Mac/Rider er foreløpig ikke verifisert.
 
 ## **Teknologistack** ##
 - .Net / ASP.NET core MVC som web rammeverk

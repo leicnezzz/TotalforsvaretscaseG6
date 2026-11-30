@@ -128,7 +128,7 @@ public class ProfileController : Controller {
 
 		if (image == null || image.Length == 0 || image.Length > MaxPhotoSize)
 		{
-			TempData["PhotoError"] = "Velg et JPG- eller PNG-bilde p� maks 2 MB.";
+			TempData["PhotoError"] = "Velg et JPG- eller PNG-bilde på maks 2 MB.";
 			return RedirectToAction(nameof(Index));
 		}
 
@@ -139,7 +139,7 @@ public class ProfileController : Controller {
 
 		if (contentType == null)
 		{
-			TempData["PhotoError"] = "Filen m� v�re et JPG- eller PNG-bilde.";
+			TempData["PhotoError"] = "Filen må være et JPG- eller PNG-bilde.";
 			return RedirectToAction(nameof(Index));
 		}
 
@@ -150,7 +150,7 @@ public class ProfileController : Controller {
 		catch (DbUpdateException error)
 		{
 			_logger.LogWarning(error, "Kunne ikke lagre profilbildet for bruker {UserId}.", user.Id);
-			TempData["PhotoError"] = "Profilbildet kunne ikke lagres. Pr�v igjen.";
+			TempData["PhotoError"] = "Profilbildet kunne ikke lagres. Prøv igjen.";
 			return RedirectToAction(nameof(Index));
 		}
 
@@ -173,7 +173,7 @@ public class ProfileController : Controller {
 		if (string.IsNullOrEmpty(password) ||
 			!(await _signIn.CheckPasswordSignInAsync(user, password, lockoutOnFailure: true)).Succeeded)
 		{
-			ModelState.AddModelError(string.Empty, "Kontroller passordet. Kontoen kan v�re midlertidig l�st.");
+			ModelState.AddModelError(string.Empty, "Kontroller passordet. Kontoen kan være midlertidig løst.");
 			return View();
 		}
 
@@ -182,14 +182,14 @@ public class ProfileController : Controller {
 			var result = await _accountDeletion.DeleteAsync(user);
 			if (!result.Succeeded)
 			{
-				ModelState.AddModelError(string.Empty, "Kontoen kunne ikke slettes. Pr�v igjen.");
+				ModelState.AddModelError(string.Empty, "Kontoen kunne ikke slettes. Prøv igjen.");
 				return View();
 			}
 		}
 		catch (Exception error) when (error is DbUpdateException or DbException)
 		{
 			_logger.LogWarning(error, "Kunne ikke slette bruker {UserId}.", user.Id);
-			ModelState.AddModelError(string.Empty, "Kontoen kunne ikke slettes. Pr�v igjen.");
+			ModelState.AddModelError(string.Empty, "Kontoen kunne ikke slettes. Prøv igjen.");
 			return View();
 		}
 

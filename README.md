@@ -93,14 +93,14 @@ Ressurseieren bekrefter at ressursen er tilbake. En offentlig aktør kan følge 
 - **Logikk:** Vi bygde webappens image, startet webappen og MariaDB og kjørte migrasjonene mot en tom database.
 - **Resultat:** Begge containere startet, og innlogging fungerte i en tidligere Windows-kjøring.
 
-## Oppstartflyt fra tom database 
-Gruppen startet appen og MariaDB via Aspire og testet tildelingsflyten over HTTPS. I nettleseren bekreftet vi at den gamle tildelingen var frigitt, og at en ny forespøsel for samme ressurs sto som "Venter på svar."
+## Oppstartsflyt fra tom database 
+Gruppen startet appen og MariaDB via Aspire og testet tildelingsflyten over HTTPS. I nettleseren bekreftet vi at den gamle tildelingen var frigitt, og at en ny forespørsel for samme ressurs sto som "Venter på svar."
 
 > [!WARNING]
 > En samlet gjennomkjøring i nettleseren med begge rollene, fra registrering til frigivelse, er foreløpig ikke dokumentert. Brukervennlighetstesting og oppstart på en ren maskin med Mac/Rider er foreløpig ikke verifisert.
 
 ## **Teknologistack** ##
-- .Net / ASP.NET core MVC som web rammeverk
+- .Net / ASP.NET core MVC som webrammeverk
 - Entity Framework Core for databasetilgang
 - Leaflet.js for interaktiv kartfunksjonalitet
 - .Net Aspire styrer flyten mellom applikasjonens tjenester i utvikling og kjøremiljø
@@ -126,7 +126,7 @@ Gruppen startet appen og MariaDB via Aspire og testet tildelingsflyten over HTTP
 Vi brukte KI som støtte i planleggingen for å forstå kravene og hvordan vi kunne oppfylle dem. Under utviklingen brukte vi KI til å få forslag til hvordan vi kunne skrive og strukturere deler av koden, forstå feilmeldinger og feilsøke problemer. Vi brukte også KI til å feilsøke HTTPS-oppsettet i Docker og til å formulere oppstartsveiledningen i README. Gruppen vurderte forslagene og hadde ansvar for arbeidet som ble levert.
 
 
-## **Eksempel på KI prompt** ##
+## **Eksempler på KI-prompter** ##
 Eksempler på prompter vi brukte (noen på engelsk og noen på norsk):
 
 - "Jeg får ikke programmet til å kjøre lokalt etter jeg pullet og fetchet fra main. Hvordan skal jeg fikse dette?"

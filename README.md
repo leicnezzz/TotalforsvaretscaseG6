@@ -118,7 +118,11 @@ Vi brukte KI som støtte i planleggingen for å forstå kravene og hvordan vi ku
 
 
 ## **Eksempel på KI prompt** ##
-Eksempler på prompter vi brukte:
+Eksempler på prompter vi brukte (noen på engelsk og noen på norsk):
 
 - "Jeg får ikke programmet til å kjøre lokalt etter jeg pullet og fetchet fra main. Hvordan skal jeg fikse dette?"
 - "Ser denne kodeblokken korrekt ut?"
+- "kan du gå igjennom denne pull requesten og se etter mulig regresjoner eller mulighet for forbedringer. Gjerne forklar koden der du ser det er hensiktsmessig."
+- "I’m going to refactor my inbox code, this is what Claude suggested I do. Take this into consideration and go through my code and give me the best suggestion you want to do. Do not change anything. Give me a step-by-step instruction for everything and explain why."
+- "Why won't my project trust localhost"
+- "We have made the repository public so our teacher can review it, but want to continue to work on the code as a team. How would we do that?"

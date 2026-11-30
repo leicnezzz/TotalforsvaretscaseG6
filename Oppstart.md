@@ -63,9 +63,10 @@ AppHost starter MariaDB 11.4 og webappen i hver sin Docker-container. Databasepa
 
 ## 4. Logg inn
 
-Offentlig demokonto:
-E-post: offentlig@example.com
-Passord: Passordet12345
+> [!IMPORTANT]
+> Offentlig demokonto:
+> E-post: offentlig@example.com
+> Passord: Passordet12345
 
 Velg innlogging for offentlig aktør. Kontoen opprettes i Development-miljøet dersom den mangler. En eksisterende konto beholder sitt passord.
 

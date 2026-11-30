@@ -51,11 +51,30 @@ Den offentlige innboksen er en felles arbeidsflate for beredskapskoordinering. O
 
 ## Gjennomførte tester
 
-- **XSS-sjekk i ressursoversikten.** Vi registrerte en ressurs med navnet `<b>Karttest</b>`. Oversikten viste HTML-taggene som vanlig tekst.
-- **Lagring av spesialtegn.** Vi registrerte en ressurs med navnet `O'Brien transport` og bekreftet i ressursoversikten at apostrofen ble bevart. Sjekken bekrefter at lagringen håndterer apostrofer.
-- **Automatiserte tester.** Kjør `dotnet test Totalforsvaret.Tests/Totalforsvaret.Tests.csproj` for å teste blant annet validering, innlogging, roller og tildelingsregler. GitHub Actions kjører også testprosjektet. Siste lokale kjøring ga 127 beståtte tester. Tilgangstesten sjekker at offentlige aktører deler trådene, og at private aktører bare får tilgang til egne tråder. Tjenestetestene sjekker blant annet at eieren kan frigi en tildelt ressurs, og at andre brukere avvises.
-- **MariaDB 11.4.** Vi sjekket statusendringer fra separate databasekontekster i en isolert Docker-container. Et sent avslag overskrev ingen godkjenning. Da et behov ble avsluttet, ble ventende forespørsler avbrutt, og ressursen kunne forespørres på nytt.
-- **Docker-oppstart.** Vi bygde webappens image, startet webapp og MariaDB og kjørte migrasjonene mot en tom database. Begge containere startet, og innlogging fungerte i en tidligere Windows-kjøring.
+### Automatiserte tester
+- **Mål:** Sjekke at logikken i applikasjonen fungerer som den skal, blant annet validering, innlogging, roller og tildelingsregler.
+- **Logikk:** Testprosjektet kjøres med `dotnet test Totalforsvaret.Tests/Totalforsvaret.Tests.csproj`. Tilgangstesten sjekker at offentlige aktører deler trådene, og at private aktører bare får tilgang til egne tråder. Tjenestetestene sjekker blant annet at eieren kan frigi en tildelt ressurs, og at andre brukere avvises. GitHub Actions kjører også testprosjektet.
+- **Resultat:** Siste lokale kjøring ga 127 beståtte tester.
+
+### XSS-sjekk i ressursoversikten
+- **Mål:** Sjekke at brukerinnhold ikke tolkes som HTML.
+- **Logikk:** Vi registrerte en ressurs med navnet `<b>Karttest</b>`.
+- **Resultat:** Oversikten viste HTML-taggene som vanlig tekst.
+
+### Lagring av spesialtegn
+- **Mål:** Sjekke at lagringen håndterer apostrofer.
+- **Logikk:** Vi registrerte en ressurs med navnet `O'Brien transport`.
+- **Resultat:** Apostrofen ble bevart i ressursoversikten.
+
+### MariaDB 11.4 i isolert Docker-container
+- **Mål:** Sjekke at statusendringer fra separate databasekontekster håndteres riktig.
+- **Logikk:** Vi kjørte sjekken mot MariaDB 11.4 i en isolert Docker-container.
+- **Resultat:** Et sent avslag overskrev ingen godkjenning. Da et behov ble avsluttet, ble ventende forespørsler avbrutt, og ressursen kunne forespørres på nytt.
+
+### Docker-oppstart
+- **Mål:** Sjekke at applikasjonen kan bygges og startes i Docker.
+- **Logikk:** Vi bygde webappens image, startet webappen og MariaDB og kjørte migrasjonene mot en tom database.
+- **Resultat:** Begge containere startet, og innlogging fungerte i en tidligere Windows-kjøring.
 
 ## Oppstartflyt fra tom database 
 Gruppen startet appen og MariaDB via Aspire og testet tildelingsflyten over HTTPS. I nettleseren bekreftet vi at den gamle tildelingen var frigitt, og at en ny forespøsel for samme ressurs sto som "Venter på svar."

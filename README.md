@@ -76,6 +76,7 @@ En samlet gjennomkjøring i nettleseren med begge rollene, fra registrering til 
 Vi brukte KI som støtte i planleggingen for å forstå kravene og hvordan vi kunne oppfylle dem. Under utviklingen brukte vi KI til å få forslag til hvordan vi kunne skrive og strukturere deler av koden, forstå feilmeldinger og feilsøke problemer. Vi brukte også KI til å feilsøke HTTPS-oppsettet i Docker og til å formulere oppstartsveiledningen i README. Gruppen vurderte forslagene og hadde ansvar for arbeidet som ble levert.
 
 ## **Eksempel på KI prompt** ##
-"Jeg får ikke programmet til å kjøre lokalt etter jeg pullet og fetchet fra main. Hvordan skal jeg fikse dette?"
-"Kan du se gjennom systemet etter tydlige bugs og beskrive hva som er galt, og en mulig løsning?"
-"Ser denne kodeblokken korrekt ut?" 
+Eksempler på prompter vi brukte:
+
+- "Jeg får ikke programmet til å kjøre lokalt etter jeg pullet og fetchet fra main. Hvordan skal jeg fikse dette?"
+- "Ser denne kodeblokken korrekt ut?"
